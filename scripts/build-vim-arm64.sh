@@ -135,9 +135,13 @@ done
 
 # Fail the build if help/runtime archives lose the directory prefix expected
 # by TermVimInstaller, or if the mandatory help entry points are absent.
-tar -tJf "$RAW/runtimedoc" | grep -qx 'runtime/doc/help.txt'
-tar -tJf "$RAW/runtimedoc" | grep -qx 'runtime/doc/tags'
-tar -tJf "$RAW/runtime" | grep -q '^runtime/'
+# Avoid piping tar into grep -q: grep may exit early and make tar fail
+# with EPIPE under the workflow's pipefail setting.
+tar -tJf "$RAW/runtimedoc" > "$WORK_DIR/runtimedoc.list"
+tar -tJf "$RAW/runtime" > "$WORK_DIR/runtime.list"
+grep -Fxq 'runtime/doc/help.txt' "$WORK_DIR/runtimedoc.list"
+grep -Fxq 'runtime/doc/tags' "$WORK_DIR/runtimedoc.list"
+grep -q '^runtime/' "$WORK_DIR/runtime.list"
 printf 'Vim source %s\\n' "$VIM_SHA" > "$RAW/version"
 
 # Ensure optional Vim interpreters are absent from this APK.
