@@ -215,10 +215,8 @@ new = '''                        File targetFile = new File(entry.getLinkName())
                         if (!targetFile.isAbsolute()) {
                             targetFile = new File(file.getAbsoluteFile().getParentFile(), entry.getLinkName());
                         }
-                        if (targetFile.exists()) {
-                            file.delete();
-                            Os.symlink(targetFile.getAbsolutePath(), symlink);
-                        }'''
+                        file.delete();
+                        Os.symlink(targetFile.getAbsolutePath(), symlink);'''
 if old not in s: raise SystemExit("Could not locate tar symlink target handling")
 s = s.replace(old, new, 1)
 
