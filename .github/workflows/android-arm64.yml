@@ -126,7 +126,7 @@ jobs:
             fi
           done
           APK_LIST="$(unzip -Z1 "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk")"
-          for library in libvim.default.so libbusybox.so libterm-bash.tar.so libzip.tar.so libunzip.tar.so libxxd.so; do
+          for library in libvim.default.so libsrc.vim.default.so libvim.app.so libvim.app.default.so libsuvim.so libbusybox.so libterm-bash.tar.so libzip.tar.so libunzip.tar.so libxxd.so; do
             if ! grep -Fxq "lib/arm64-v8a/$library" <<< "$APK_LIST"; then
               echo "Missing required arm64 native payload: $library" >&2
               exit 1
