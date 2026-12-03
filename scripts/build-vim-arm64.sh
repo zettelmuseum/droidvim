@@ -144,6 +144,14 @@ grep -Fxq 'runtime/doc/tags' "$WORK_DIR/runtimedoc.list"
 grep -q '^runtime/' "$WORK_DIR/runtime.list"
 printf 'Vim source %s\\n' "$VIM_SHA" > "$RAW/version"
 
+# These resources are loaded by name through Resources.getIdentifier().
+# Keep them explicitly so R8 resource shrinking cannot remove the runtime.
+cat > "$RAW/keep_droidvim_runtime.xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/runtime,@raw/runtimedoc,@raw/runtimelang,@raw/runtimespell,@raw/runtimesyntax,@raw/runtimetutor,@raw/version" />
+EOF
+
 # Ensure optional Vim interpreters are absent from this APK.
 rm -f "$OUT/libsw.vim.python.so"
 
