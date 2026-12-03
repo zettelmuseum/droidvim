@@ -49,6 +49,15 @@ for module in (root / "term" / "build.gradle", root / "libtermexec" / "build.gra
     s = s.replace("if (abiX86) include 'x86_64', 'x86'", "")
     module.write_text(s)
 
+# Keep raw runtime archives: TermVimInstaller resolves these resources
+# dynamically with Resources.getIdentifier(), which resource shrinking may
+# not recognize. Removing them leaves Vim without its runtime/help files.
+if "shrinkResources false" not in s:
+    s, n = re.subn(r"shrinkResources\\s+true", "shrinkResources false", s, count=1)
+    if n != 1:
+        raise SystemExit("Could not disable unsafe Android resource shrinking")
+    release_gradle.write_text(s)
+
 # Release APKs must be signed. Reuse Android's debug signing identity for
 # personal sideload builds; CI caches ~/.android/debug.keystore across runs.
 release_gradle = root / "term" / "build.gradle"
