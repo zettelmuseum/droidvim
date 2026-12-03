@@ -203,6 +203,25 @@ if old not in s:
     raise SystemExit("Could not locate BusyBox extraction branch in TermVimInstaller")
 s = s.replace(old, new, 1)
 
+# Tar archives contain both relative and absolute symlink targets. Resolve
+# relative targets against the link's parent; do not prefix absolute targets
+# with the parent directory (the upstream code corrupts those paths).
+old = '''                        String target = file.getAbsoluteFile().getParent() + "/" + entry.getLinkName();
+                        if (new File(target).exists()) {
+                            file.delete();
+                            Os.symlink(target, symlink);
+                        }'''
+new = '''                        File targetFile = new File(entry.getLinkName());
+                        if (!targetFile.isAbsolute()) {
+                            targetFile = new File(file.getAbsoluteFile().getParentFile(), entry.getLinkName());
+                        }
+                        if (targetFile.exists()) {
+                            file.delete();
+                            Os.symlink(targetFile.getAbsolutePath(), symlink);
+                        }'''
+if old not in s: raise SystemExit("Could not locate tar symlink target handling")
+s = s.replace(old, new, 1)
+
 old = '''                    id = activity.getResources().getIdentifier("runtimetutor", "raw", activity.getPackageName());
                     installTar(runtimeDir, getInputStream(activity, id));
 
