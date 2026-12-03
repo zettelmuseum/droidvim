@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="${1:-droidvim}"
+APP_DIR="$(cd "${1:-droidvim}" && pwd)"
 : "${ANDROID_HOME:?ANDROID_HOME is not set; run android-actions/setup-android first}"
 NDK_VERSION="30.0.16248370"
 API="21"
@@ -97,6 +97,7 @@ export LDFLAGS="-s -pie -L$NC_PREFIX/lib -Wl,-z,max-page-size=16384"
 
 make -j"$JOBS"
 test -x "$VIM_SRC/src/vim"
+mkdir -p "$OUT"
 cp "$VIM_SRC/src/vim" "$OUT/libvim.default.so"
 
 # xxd is a separate small command-line utility distributed with Vim.
