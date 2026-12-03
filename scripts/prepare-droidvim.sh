@@ -19,6 +19,7 @@ replacements = [
     ("classpath 'com.android.tools.build:gradle:8.1.4'",
      "classpath 'com.android.tools.build:gradle:8.13.2'"),
     ("abiX86 = true", "abiX86 = false"),
+    ("abiArm = true", "abiArm = false"),
 ]
 for old, new in replacements:
     if old not in s:
@@ -34,18 +35,21 @@ if n != 1:
     raise SystemExit("Could not remove obsolete subprojects/android-sdk-manager block")
 gradle.write_text(s)
 
-module = root / "term" / "build.gradle"
-s = module.read_text()
-for old, new in [
-    ("abiFilters 'arm64-v8a', 'armeabi-v7a'", "abiFilters 'arm64-v8a'"),
-    ("include 'arm64-v8a', 'armeabi-v7a'", "include 'arm64-v8a'"),
-]:
-    if old not in s:
-        if new not in s:
-            raise SystemExit(f"Expected ABI setting not found in term/build.gradle: {old}")
-    else:
-        s = s.replace(old, new, 1)
-module.write_text(s)
+# Force the sole ABI in every Android module. The upstream project otherwise
+# builds ARMv7 and x86 variants and packages their native assets in the APK.
+for module in (root / "term" / "build.gradle", root / "libtermexec" / "build.gradle"):
+    s = module.read_text()
+    s = s.replace("if (abiArm) abiFilters 'arm64-v8a', 'armeabi-v7a'",
+                  "abiFilters 'arm64-v8a'")
+    s = s.replace("if (abiX86) abiFilters 'x86_64', 'x86'", "")
+    s = s.replace("if (abiArm) include 'arm64-v8a', 'armeabi-v7a'",
+                  "include 'arm64-v8a'")
+    s = s.replace("if (abiX86) include 'x86_64', 'x86'", "")
+    module.write_text(s)
+
+# Remove the upstream optional Vim-Python bridge from all source-set locations.
+for python_lib in root.glob("term/**/libsw.vim.python.so"):
+    python_lib.unlink()
 
 application_mk = root / "term" / "src" / "main" / "jni" / "Application.mk"
 s = application_mk.read_text()
@@ -76,5 +80,5 @@ kotlin.code.style=official
 # Python/Lua/Perl/Ruby/Tcl support is deliberately not included in this build.
 python_stub = root / "term" / "src" / "vim" / "jniLibs" / "arm64-v8a" / "libsw.vim.python.so"
 python_stub.unlink(missing_ok=True)
-print("Prepared DroidVim: API 36, NDK r30, Gradle/AGP current, arm64-v8a only.")
+print("Prepared DroidVim: API 36, NDK r30, arm64-v8a only; optional scripting bridges removed.")
 PY
