@@ -14,8 +14,8 @@ jobs:
     timeout-minutes: 90
     env:
       ANDROID_NDK_VERSION: 30.0.16248370
-      ANDROID_HOME: ${{ runner.temp }}/android-sdk
-      ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout build configuration
         uses: actions/checkout@v5
