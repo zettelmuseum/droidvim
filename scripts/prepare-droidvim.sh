@@ -102,7 +102,7 @@ kotlin.code.style=official
 # Make the Vim runtime installer reliable. The upstream fast path invokes
 # BusyBox tar without checking its exit status; on some BusyBox builds the
 # -J xz option is unavailable. Use the already bundled Commons Compress XZ
-# implementation for .tar.xz resources, then verify the extracted runtime.
+# implementation for both .tar.xz and .so XZ archives, then verify the install.
 installer = root / "term" / "src" / "main" / "java" / "jackpal" / "androidterm" / "TermVimInstaller.java"
 s = installer.read_text()
 
@@ -176,7 +176,7 @@ new = '''                    String[] requiredFiles = {
                     installFailure[0] = e.getMessage() == null ? e.toString() : e.getMessage();
                     Log.e(TermDebug.LOG_TAG, "Vim installation failed", e);
                 } finally {'''
-if old not in s) throw new SystemExit("Could not locate install completion marker");
+if old not in s: raise SystemExit("Could not locate install completion marker")
 s = s.replace(old, new, 1)
 
 old = '''                            doInstallVim = false;
@@ -192,7 +192,7 @@ new = '''                            if (installSuccess[0]) {
                                     .setPositiveButton(android.R.string.ok, null)
                                     .show();
                             }'''
-if old not in s) throw new SystemExit("Could not locate unconditional installer callback");
+if old not in s: raise SystemExit("Could not locate unconditional installer callback")
 s = s.replace(old, new, 1)
 old = '''            if (busybox(null)) {
                 busybox("tar " + opt + " " + new File(in).getAbsolutePath() + " -C " + outDir);'''
