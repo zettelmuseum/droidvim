@@ -12,8 +12,10 @@ gradle = root / "build.gradle"
 s = gradle.read_text()
 
 replacements = [
-    ("'versionName' : '1.0.0'", "'versionName' : '1.0.1'"),
-    ("'versionCode' : 1", "'versionCode' : 2"),
+    ("'versionName' : '1.0.0'", "'versionName' : '1.0.2'"),
+    ("'versionName' : '1.0.1'", "'versionName' : '1.0.2'"),
+    ("'versionCode' : 1", "'versionCode' : 3"),
+    ("'versionCode' : 2", "'versionCode' : 3"),
     ("'compileSdk'  : 34", "'compileSdk'  : 36"),
     ("'targetSdk'   : 28", "'targetSdk'   : 36"),
     ("// 'NDK'         : '21.4.7075529',", "'NDK'         : '30.0.16248370',"),
@@ -103,9 +105,98 @@ kotlin.code.style=official
 # implementation for .tar.xz resources, then verify the extracted runtime.
 installer = root / "term" / "src" / "main" / "java" / "jackpal" / "androidterm" / "TermVimInstaller.java"
 s = installer.read_text()
+
+# Installation must be retried after an incomplete first attempt. The version
+# marker, not the mere existence of a partially-created bin directory, is the
+# reliable indication that the first install completed.
+old = '        boolean first = !new File(TermService.getAPPFILES() + "/bin").isDirectory();'
+new = '''        boolean first = !new File(versionPath + "/version").isFile()
+                || !new File(path + "/bin").isDirectory();'''
+if old not in s: raise SystemExit("Could not locate first-install detection")
+s = s.replace(old, new, 1)
+
+# Do not launch Vim after a failed installation. The upstream finally block
+# unconditionally clears doInstallVim and invokes the callback, even when
+# extraction or copying failed.
+old = '''            public void run() {
+                final int orientation = activity.getRequestedOrientation();
+                fixOrientation(activity, orientationLock(activity));
+                try {'''
+new = '''            public void run() {
+                final int orientation = activity.getRequestedOrientation();
+                final boolean[] installSuccess = {false};
+                final String[] installFailure = {"Unknown installation error"};
+                fixOrientation(activity, orientationLock(activity));
+                try {'''
+if old not in s: raise SystemExit("Could not locate installer thread start")
+s = s.replace(old, new, 1)
+
+# Verify the files and executable paths that the launch scripts actually use
+# before writing the completion marker.
+old = '''                    id = activity.getResources().getIdentifier("version", "raw", activity.getPackageName());
+                    copyScript(activity.getResources().openRawResource(id), versionPath + "/version");
+                    new PrefValue(activity).setString(TermService.VERSION_NAME_KEY, TermService.APP_VERSION);
+                } finally {'''
+new = '''                    String[] requiredFiles = {
+                        "bin/vim.default",
+                        "bin/vim.sh",
+                        "vimrc",
+                        "sysinit.vim",
+                        "runtime/filetype.vim",
+                        "runtime/doc/help.txt",
+                        "runtime/doc/tags",
+                        "runtime/syntax/synload.vim",
+                        "runtime/pack/shiftrot/opt/termvim/plugin/ATE-termvim-vimrc.vim",
+                        "usr/bin/busybox",
+                        "usr/bin/zip",
+                        "usr/bin/unzip",
+                        "usr/share/terminfo/x/xterm-256color"
+                    };
+                    for (String relativePath : requiredFiles) {
+                        File required = new File(path, relativePath);
+                        if (!required.isFile()) {
+                            throw new IllegalStateException("Vim installation incomplete; missing " + required.getAbsolutePath());
+                        }
+                    }
+                    String[] requiredExecutables = {"bin/vim.default", "bin/vim.sh", "usr/bin/busybox"};
+                    for (String relativePath : requiredExecutables) {
+                        File required = new File(path, relativePath);
+                        if (!required.canExecute()) {
+                            throw new IllegalStateException("Vim installation incomplete; not executable: " + required.getAbsolutePath());
+                        }
+                    }
+                    id = activity.getResources().getIdentifier("version", "raw", activity.getPackageName());
+                    if (id == 0 || copyScript(activity.getResources().openRawResource(id), versionPath + "/version") != 0
+                            || !new File(versionPath, "version").isFile()) {
+                        throw new IllegalStateException("Unable to write Vim installation version marker");
+                    }
+                    new PrefValue(activity).setString(TermService.VERSION_NAME_KEY, TermService.APP_VERSION);
+                    installSuccess[0] = true;
+                } catch (Exception e) {
+                    installFailure[0] = e.getMessage() == null ? e.toString() : e.getMessage();
+                    Log.e(TermDebug.LOG_TAG, "Vim installation failed", e);
+                } finally {'''
+if old not in s) throw new SystemExit("Could not locate install completion marker");
+s = s.replace(old, new, 1)
+
+old = '''                            doInstallVim = false;
+                            if (whenDone != null) whenDone.run();'''
+new = '''                            if (installSuccess[0]) {
+                                doInstallVim = false;
+                                if (whenDone != null) whenDone.run();
+                            } else {
+                                doInstallVim = true;
+                                new AlertDialog.Builder(activity)
+                                    .setTitle("Vim installation failed")
+                                    .setMessage(installFailure[0])
+                                    .setPositiveButton(android.R.string.ok, null)
+                                    .show();
+                            }'''
+if old not in s) throw new SystemExit("Could not locate unconditional installer callback");
+s = s.replace(old, new, 1)
 old = '''            if (busybox(null)) {
                 busybox("tar " + opt + " " + new File(in).getAbsolutePath() + " -C " + outDir);'''
-new = '''            if (busybox(null) && !in.matches(".*\\\\.tar\\\\.xz$")) {
+new = '''            if (busybox(null) && !in.matches(".*\\\\.tar\\\\.xz$") && !in.endsWith(".so")) {
                 busybox("tar " + opt + " " + new File(in).getAbsolutePath() + " -C " + outDir);'''
 if old not in s:
     raise SystemExit("Could not locate BusyBox extraction branch in TermVimInstaller")
@@ -126,7 +217,7 @@ new = '''                    id = activity.getResources().getIdentifier("runtime
                     };
                     for (String relativePath : requiredRuntimeFiles) {
                         if (!new File(path, relativePath).isFile()) {
-                            throw new IOException("Vim runtime extraction failed; missing " + relativePath);
+                            throw new IllegalStateException("Vim runtime extraction failed; missing " + relativePath);
                         }
                     }
                     Log.i(TermDebug.LOG_TAG, "Verified Vim runtime files in " + path + "/runtime");
