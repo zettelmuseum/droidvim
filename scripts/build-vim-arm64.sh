@@ -116,19 +116,29 @@ for lib in "$NC_PREFIX"/lib/libncursesw.so* "$NC_PREFIX"/lib/libtinfow.so*; do
 done
 
 # Refresh runtime files from the exact Vim source revision used above.
-tar -C "$VIM_SRC/runtime" \
-  --exclude=doc --exclude=lang --exclude=spell --exclude=syntax --exclude=tutor \
-  -cJf "$RAW/runtime" .
+# TermVimInstaller extracts every runtime archive into APPFILES, while
+# VIMRUNTIME is APPFILES/runtime. Therefore each archive MUST retain its
+# leading "runtime/" path component.
+tar -C "$VIM_SRC" \
+  --exclude='runtime/doc' --exclude='runtime/lang' --exclude='runtime/spell' \
+  --exclude='runtime/syntax' --exclude='runtime/tutor' \
+  -cJf "$RAW/runtime" runtime
 for item in "lang:runtimelang" "spell:runtimespell" "syntax:runtimesyntax" "doc:runtimedoc" "tutor:runtimetutor"; do
   dir="${item%%:*}"
   name="${item#*:}"
   if [ -d "$VIM_SRC/runtime/$dir" ]; then
-    tar -C "$VIM_SRC/runtime/$dir" -cJf "$RAW/$name" .
+    tar -C "$VIM_SRC" -cJf "$RAW/$name" "runtime/$dir"
   else
     tar -C "$WORK_DIR" -cJf "$RAW/$name" --files-from /dev/null
   fi
 done
-printf 'Vim 9.2 source %s\n' "$VIM_SHA" > "$RAW/version"
+
+# Fail the build if help/runtime archives lose the directory prefix expected
+# by TermVimInstaller, or if the mandatory help entry points are absent.
+tar -tJf "$RAW/runtimedoc" | grep -qx 'runtime/doc/help.txt'
+tar -tJf "$RAW/runtimedoc" | grep -qx 'runtime/doc/tags'
+tar -tJf "$RAW/runtime" | grep -q '^runtime/'
+printf 'Vim source %s\\n' "$VIM_SHA" > "$RAW/version"
 
 # Ensure optional Vim interpreters are absent from this APK.
 rm -f "$OUT/libsw.vim.python.so"
