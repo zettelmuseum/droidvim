@@ -99,6 +99,13 @@ jobs:
         working-directory: droidvim
         run: |
           chmod +x ./gradlew
+          echo "=== Effective release resource configuration ==="
+          grep -n -A8 -B2 'buildTypes' term/build.gradle
+          echo "=== Generated Vim raw resources ==="
+          find term/src/vim/res -maxdepth 2 -type f -printf '%p %s bytes\\n' | sort
+          for resource in runtime runtimedoc runtimelang runtimespell runtimesyntax runtimetutor version keep.xml; do
+            test -s "term/src/vim/res/raw/$resource" || { echo "Missing generated source resource: $resource" >&2; exit 1; }
+          done
           ./gradlew --no-daemon --stacktrace :term:assembleDroidvimRelease
           APK="$(find term/build/outputs/apk/droidvim/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
@@ -106,9 +113,11 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk"
           unzip -l "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep 'lib/arm64-v8a/'
+          echo "=== APK raw resources ==="
+          unzip -Z1 "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep -E '(^res/raw/|resources\\.arsc$)' || true
           for resource in runtime runtimedoc runtimelang runtimespell runtimesyntax runtimetutor version; do
-            if ! unzip -Z1 "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep -Eq "^res/raw/$resource(\\.[^/]*)?$"; then
-              echo "Missing required raw Android resource: $resource" >&2
+            if ! "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep -Fq "raw/$resource"; then
+              echo "Missing compiled Android raw resource: $resource" >&2
               exit 1
             fi
           done
@@ -117,13 +126,14 @@ jobs:
             exit 1
           fi
 
-      - name: Upload APK artifact
+      - name: Upload APK artifact (including failed resource checks)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DroidVim-arm64
+          name: DroidVim-arm64-diagnostic
           path: output/DroidVim-arm64.apk
-          if-no-files-found: error
-          retention-days: 30
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Publish APK in repository Releases
         env:
