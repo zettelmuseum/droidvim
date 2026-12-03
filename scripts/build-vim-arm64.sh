@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="${1:-droidvim}"
+: "${ANDROID_HOME:?ANDROID_HOME is not set; run android-actions/setup-android first}"
+NDK_VERSION="30.0.16248370"
+API="21"
+TRIPLE="aarch64-linux-android"
+TOOLCHAIN="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+WORK_DIR="${RUNNER_TEMP:-/tmp}/droidvim-vim-build"
+NC_PREFIX="$WORK_DIR/ncurses-prefix"
+VIM_SRC="$WORK_DIR/vim"
+OUT="$APP_DIR/term/src/vim/jniLibs/arm64-v8a"
+RAW="$APP_DIR/term/src/vim/res/raw"
+JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+
+rm -rf "$WORK_DIR"
+mkdir -p "$WORK_DIR" "$NC_PREFIX" "$OUT" "$RAW"
+
+# Track Vim's current upstream master, not the five-year-old prebuilt binary
+# shipped by the DroidVim mirror.
+git clone --depth=1 https://github.com/vim/vim.git "$VIM_SRC"
+VIM_SHA="$(git -C "$VIM_SRC" rev-parse --short=12 HEAD)"
+echo "VIM_SHA=$VIM_SHA" >> "${GITHUB_ENV:-/dev/null}"
+
+export CC="$TOOLCHAIN/$TRIPLE$API-clang"
+export CXX="$TOOLCHAIN/$TRIPLE$API-clang++"
+export AR="$TOOLCHAIN/llvm-ar"
+export AS="$CC"
+export RANLIB="$TOOLCHAIN/llvm-ranlib"
+export STRIP="$TOOLCHAIN/llvm-strip"
+export NM="$TOOLCHAIN/llvm-nm"
+export PATH="$TOOLCHAIN:$PATH"
+export PKG_CONFIG=""
+export CFLAGS="-Os -fPIC -fPIE"
+export CPPFLAGS=""
+export LDFLAGS="-Wl,-z,max-page-size=16384"
+
+# Build only the terminal library Vim needs. No optional scripting runtimes.
+NCURSES_TARBALL="$WORK_DIR/ncurses-6.6.tar.gz"
+curl -fsSL "https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz" -o "$NCURSES_TARBALL"
+tar -xzf "$NCURSES_TARBALL" -C "$WORK_DIR"
+cd "$WORK_DIR/ncurses-6.6"
+./configure \
+  --host="$TRIPLE" \
+  --prefix="$NC_PREFIX" \
+  --enable-widec \
+  --disable-nls \
+  --disable-stripping \
+  --without-manpages
+make -j"$JOBS"
+make install
+
+# Build Vim as an Android PIE executable stored under the JNI .so name used
+# by DroidVim's installer. Page-size alignment is explicit for 16 KiB devices.
+cd "$VIM_SRC"
+export CFLAGS="-Os -fPIC -fPIE -I$NC_PREFIX/include"
+export CPPFLAGS="-I$NC_PREFIX/include"
+export LDFLAGS="-s -pie -L$NC_PREFIX/lib -Wl,-z,max-page-size=16384"
+./configure \
+  --build=x86_64-pc-linux-gnu \
+  --host="$TRIPLE" \
+  --prefix=/usr \
+  --with-features=huge \
+  --enable-multibyte \
+  --enable-terminal \
+  --enable-gui=no \
+  --without-x \
+  --with-tlib=ncursesw \
+  --with-compiledby="zettelmuseum" \
+  --disable-nls \
+  --disable-netbeans \
+  --disable-pythoninterp \
+  --disable-python3interp \
+  --disable-luainterp \
+  --disable-perlinterp \
+  --disable-rubyinterp \
+  --disable-tclinterp \
+  ac_cv_sizeof_int=4 \
+  vim_cv_getcwd_broken=no \
+  vim_cv_memmove_handles_overlap=yes \
+  vim_cv_stat_ignores_slash=yes \
+  vim_cv_tgetent=zero \
+  vim_cv_terminfo=yes \
+  vim_cv_toupper_broken=no \
+  vim_cv_tty_group=world
+
+make -j"$JOBS"
+test -x "$VIM_SRC/src/vim"
+cp "$VIM_SRC/src/vim" "$OUT/libvim.default.so"
+
+# xxd is a separate small command-line utility distributed with Vim.
+make -C "$VIM_SRC/src/xxd" \
+  CC="$CC" \
+  CFLAGS="-Os -fPIC -fPIE" \
+  LDFLAGS="-pie -Wl,-z,max-page-size=16384"
+test -x "$VIM_SRC/src/xxd/xxd"
+cp "$VIM_SRC/src/xxd/xxd" "$OUT/libxxd.so"
+
+# Vim's ncursesw shared library is loaded via the app's LD_LIBRARY_PATH.
+# Preserve the SONAME file name expected by the dynamic linker.
+for lib in "$NC_PREFIX"/lib/libncursesw.so* "$NC_PREFIX"/lib/libtinfow.so*; do
+  [ -e "$lib" ] || continue
+  cp -L "$lib" "$OUT/$(basename "$lib")"
+done
+
+# Refresh runtime files from the exact Vim source revision used above.
+tar -C "$VIM_SRC/runtime" \
+  --exclude=doc --exclude=lang --exclude=spell --exclude=syntax --exclude=tutor \
+  -cJf "$RAW/runtime" .
+for item in "lang:runtimelang" "spell:runtimespell" "syntax:runtimesyntax" "doc:runtimedoc" "tutor:runtimetutor"; do
+  dir="${item%%:*}"
+  name="${item#*:}"
+  if [ -d "$VIM_SRC/runtime/$dir" ]; then
+    tar -C "$VIM_SRC/runtime/$dir" -cJf "$RAW/$name" .
+  else
+    tar -C "$WORK_DIR" -cJf "$RAW/$name" --files-from /dev/null
+  fi
+done
+printf 'Vim 9.2 source %s\n' "$VIM_SHA" > "$RAW/version"
+
+# Ensure optional Vim interpreters are absent from this APK.
+rm -f "$OUT/libsw.vim.python.so"
+
+echo "Built arm64 Vim from $VIM_SHA"
+"$TOOLCHAIN/llvm-readelf" -h "$OUT/libvim.default.so" | grep -E 'Class:|Machine:'
+"$TOOLCHAIN/llvm-readelf" -l "$OUT/libvim.default.so" | grep LOAD
+"$TOOLCHAIN/llvm-readelf" -d "$OUT/libvim.default.so" | grep NEEDED || true
