@@ -40,7 +40,7 @@ gradle.write_text(s)
 for module in (root / "term" / "build.gradle", root / "libtermexec" / "build.gradle"):
     s = module.read_text()
     # Filter both compiled JNI targets and prebuilt jniLibs source directories.
-    s = re.sub(r"(defaultConfig\\s*\\{)", r"\\1\\n        ndk { abiFilters 'arm64-v8a' }", s, count=1)
+    s = re.sub(r"(defaultConfig\s*\{)", r"\1\n        ndk { abiFilters 'arm64-v8a' }", s, count=1)
     s = s.replace("if (abiArm) abiFilters 'arm64-v8a', 'armeabi-v7a'",
                   "abiFilters 'arm64-v8a'")
     s = s.replace("if (abiX86) abiFilters 'x86_64', 'x86'", "")
