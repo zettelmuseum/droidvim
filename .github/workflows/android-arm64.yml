@@ -104,11 +104,7 @@ jobs:
           echo "=== Generated Vim raw resources ==="
           find term/src/vim/res -maxdepth 2 -type f -printf '%p %s bytes\\n' | sort
           for resource in runtime runtimedoc runtimelang runtimespell runtimesyntax runtimetutor version keep.xml runtime_extra.zip runtime_user.zip app_ext_files.zip shell_vim.zip suvim suvim_sh; do
-            case "$resource" in
-              suvim|suvim_sh) file="term/src/vim/res/raw/$resource" ;;
-              *) file="term/src/vim/res/raw/$resource" ;;
-            esac
-            test -s "$file" || { echo "Missing generated/source resource: $file" >&2; exit 1; }
+            test -s "term/src/vim/res/raw/$resource" || { echo "Missing generated/source resource: $resource" >&2; exit 1; }
           done
           for resource in version_bash bash_symlinks_arm64 term_bash_symlinks_arm64 unzip_symlinks_arm64 zip_symlinks_arm64; do
             test -s "term/src/main/res/raw/$resource" || { echo "Missing installer resource: $resource" >&2; exit 1; }
@@ -140,6 +136,15 @@ jobs:
             unzip -p "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" "lib/arm64-v8a/$archive" > "$RUNNER_TEMP/$archive"
             xz -t "$RUNNER_TEMP/$archive"
             tar -tJf "$RUNNER_TEMP/$archive" >/dev/null
+          done
+          for map in term_bash_symlinks_arm64 zip_symlinks_arm64 unzip_symlinks_arm64; do
+            while IFS='|' read -r library target; do
+              test -n "$library" || continue
+              if ! grep -Fxq "lib/arm64-v8a/$library" <<< "$APK_LIST"; then
+                echo "Missing native file required by $map: $library -> $target" >&2
+                exit 1
+              fi
+            done < "term/src/main/res/raw/$map"
           done
           if unzip -Z1 "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | awk -F/ '$1=="lib" && NF>=3 && $2!="arm64-v8a" {bad=1} END {exit !bad}'; then
             echo "Unexpected non-arm64 native library in APK" >&2
