@@ -34,6 +34,12 @@ jobs:
       - name: Set up Android SDK manager
         uses: android-actions/setup-android@v4
 
+      - name: Cache stable APK signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ${{ runner.os }}-droidvim-debug-signing-v1
+
       - name: Cache Android SDK and NDK
         uses: actions/cache@v4
         with:
@@ -96,6 +102,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace :term:assembleDroidvimRelease
           APK="$(find term/build/outputs/apk/droidvim/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk"
           unzip -l "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep 'lib/arm64-v8a/'
