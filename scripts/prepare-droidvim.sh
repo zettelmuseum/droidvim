@@ -106,6 +106,60 @@ kotlin.code.style=official
 installer = root / "term" / "src" / "main" / "java" / "jackpal" / "androidterm" / "TermVimInstaller.java"
 s = installer.read_text()
 
+# Do not hide decompression or ZIP errors. Missing optional streams are still
+# handled by the existing null checks; an actual archive failure must abort
+# the install so that the version marker is never written.
+old = '''        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @SuppressLint("StaticFieldLeak")'''
+new = '''        } catch (IOException e) {
+            throw new IllegalStateException("Unable to extract TAR archive into " + path, e);
+        }
+    }
+
+    @SuppressLint("StaticFieldLeak")'''
+if old not in s: raise SystemExit("Could not locate installTar error handler")
+s = s.replace(old, new, 1)
+
+old = '''        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            mProgressToast = false;
+        }
+    }
+
+    static public boolean setupStorageSymlinks'''
+new = '''        } catch (Exception e) {
+            throw new IllegalStateException("Unable to extract archive " + in + " into " + outDir, e);
+        } finally {
+            mProgressToast = false;
+        }
+    }
+
+    static public boolean setupStorageSymlinks'''
+if old not in s: raise SystemExit("Could not locate extractXZ error handler")
+s = s.replace(old, new, 1)
+
+old = '''            zin.close();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    static String getArch()'''
+new = '''            zin.close();
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to extract ZIP archive into " + dstDir, e);
+        }
+    }
+
+    static String getArch()'''
+if old not in s: raise SystemExit("Could not locate installZip error handler")
+s = s.replace(old, new, 1)
+
 # Installation must be retried after an incomplete first attempt. The version
 # marker, not the mere existence of a partially-created bin directory, is the
 # reliable indication that the first install completed.
