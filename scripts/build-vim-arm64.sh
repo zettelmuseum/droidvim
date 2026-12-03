@@ -139,9 +139,28 @@ done
 # with EPIPE under the workflow's pipefail setting.
 tar -tJf "$RAW/runtimedoc" > "$WORK_DIR/runtimedoc.list"
 tar -tJf "$RAW/runtime" > "$WORK_DIR/runtime.list"
+tar -tJf "$RAW/runtimesyntax" > "$WORK_DIR/runtimesyntax.list"
+tar -tJf "$RAW/runtimelang" > "$WORK_DIR/runtimelang.list"
+tar -tJf "$RAW/runtimespell" > "$WORK_DIR/runtimespell.list"
+tar -tJf "$RAW/runtimetutor" > "$WORK_DIR/runtimetutor.list"
+grep -Fxq 'runtime/filetype.vim' "$WORK_DIR/runtime.list"
 grep -Fxq 'runtime/doc/help.txt' "$WORK_DIR/runtimedoc.list"
 grep -Fxq 'runtime/doc/tags' "$WORK_DIR/runtimedoc.list"
+grep -Fxq 'runtime/syntax/synload.vim' "$WORK_DIR/runtimesyntax.list"
+grep -q '^runtime/lang/' "$WORK_DIR/runtimelang.list"
+grep -q '^runtime/spell/' "$WORK_DIR/runtimespell.list"
+grep -q '^runtime/tutor/' "$WORK_DIR/runtimetutor.list"
 grep -q '^runtime/' "$WORK_DIR/runtime.list"
+
+# Check the static extra ZIPs against the exact destinations used by the
+# Android installer (all are extracted into APPFILES, never into runtime/).
+unzip -Z1 "$APP_DIR/term/src/vim/res/raw/runtime_extra.zip" > "$WORK_DIR/runtime-extra.list"
+unzip -Z1 "$APP_DIR/term/src/vim/res/raw/shell_vim.zip" > "$WORK_DIR/shell-vim.list"
+grep -Fxq 'vimrc' "$WORK_DIR/runtime-extra.list"
+grep -Fxq 'sysinit.vim' "$WORK_DIR/runtime-extra.list"
+grep -Fxq 'runtime/pack/shiftrot/opt/termvim/plugin/ATE-termvim-vimrc.vim' "$WORK_DIR/runtime-extra.list"
+grep -Fxq 'usr/etc/vimrc' "$WORK_DIR/shell-vim.list"
+grep -Fxq 'usr/etc/src.vim.default' "$WORK_DIR/shell-vim.list"
 printf 'Vim source %s\\n' "$VIM_SHA" > "$RAW/version"
 
 # These resources are loaded by name through Resources.getIdentifier().
