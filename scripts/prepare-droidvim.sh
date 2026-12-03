@@ -142,6 +142,8 @@ new = '''                    String[] requiredFiles = {
                         "bin/vim.sh",
                         "vimrc",
                         "sysinit.vim",
+                        "usr/etc/vimrc",
+                        "usr/etc/src.vim.default",
                         "runtime/filetype.vim",
                         "runtime/doc/help.txt",
                         "runtime/doc/tags",
@@ -157,6 +159,12 @@ new = '''                    String[] requiredFiles = {
                         File required = new File(path, relativePath);
                         if (!required.isFile()) {
                             throw new IllegalStateException("Vim installation incomplete; missing " + required.getAbsolutePath());
+                        }
+                    }
+                    String[] requiredDirectories = {"runtime/lang", "runtime/spell", "runtime/syntax", "runtime/doc", "runtime/tutor"};
+                    for (String relativePath : requiredDirectories) {
+                        if (!new File(path, relativePath).isDirectory()) {
+                            throw new IllegalStateException("Vim runtime directory missing: " + new File(path, relativePath).getAbsolutePath());
                         }
                     }
                     String[] requiredExecutables = {"bin/vim.default", "bin/vim.sh", "usr/bin/busybox", "usr/bin/bash", "usr/bin/zip", "usr/bin/unzip"};
