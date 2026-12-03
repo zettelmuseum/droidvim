@@ -115,8 +115,9 @@ jobs:
           unzip -l "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep 'lib/arm64-v8a/'
           echo "=== APK raw resources ==="
           unzip -Z1 "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep -E '(^res/raw/|resources\\.arsc$)' || true
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" > "$RUNNER_TEMP/apk-resources.txt"
           for resource in runtime runtimedoc runtimelang runtimespell runtimesyntax runtimetutor version; do
-            if ! "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep -Fq "raw/$resource"; then
+            if ! grep -Fq "raw/$resource" "$RUNNER_TEMP/apk-resources.txt"; then
               echo "Missing compiled Android raw resource: $resource" >&2
               exit 1
             fi
