@@ -99,7 +99,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk"
           unzip -l "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | grep 'lib/arm64-v8a/'
-          if unzip -Z1 "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | awk -F/ '$1=="lib" && $2!="arm64-v8a" {bad=1} END {exit !bad}'; then
+          if unzip -Z1 "$GITHUB_WORKSPACE/output/DroidVim-arm64.apk" | awk -F/ '$1=="lib" && NF>=3 && $2!="arm64-v8a" {bad=1} END {exit !bad}'; then
             echo "Unexpected non-arm64 native library in APK" >&2
             exit 1
           fi
