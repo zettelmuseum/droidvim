@@ -55,12 +55,12 @@ for module in (root / "term" / "build.gradle", root / "libtermexec" / "build.gra
 release_gradle = root / "term" / "build.gradle"
 s = release_gradle.read_text()
 if "shrinkResources false" not in s:
-    s, n = re.subn(r"shrinkResources\\s+true", "shrinkResources false", s, count=1)
+    s, n = re.subn(r"shrinkResources\s+true", "shrinkResources false", s, count=1)
     if n != 1:
         raise SystemExit("Could not disable unsafe Android resource shrinking")
 if "signingConfig signingConfigs.debug" not in s:
-    s, n = re.subn(r"(buildTypes\\s*\\{\\s*release\\s*\\{)",
-                   r"\\1\\n            signingConfig signingConfigs.debug", s, count=1)
+    s, n = re.subn(r"(buildTypes\s*\{\s*release\s*\{)",
+                   r"\1\n            signingConfig signingConfigs.debug", s, count=1)
     if n != 1:
         raise SystemExit("Could not configure release APK signing")
 release_gradle.write_text(s)
