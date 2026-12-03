@@ -14,12 +14,16 @@ OUT="$APP_DIR/term/src/vim/jniLibs/arm64-v8a"
 RAW="$APP_DIR/term/src/vim/res/raw"
 JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
 
-rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR" "$NC_PREFIX" "$OUT" "$RAW"
 
-# Track Vim's current upstream master, not the five-year-old prebuilt binary
-# shipped by the DroidVim mirror.
-git clone --depth=1 https://github.com/vim/vim.git "$VIM_SRC"
+# Keep the native build tree between CI runs. Refresh the shallow checkout
+# without throwing away configured objects and generated build files.
+if [ -d "$VIM_SRC/.git" ]; then
+  git -C "$VIM_SRC" fetch --depth=1 origin master
+  git -C "$VIM_SRC" reset --hard FETCH_HEAD
+else
+  git clone --depth=1 https://github.com/vim/vim.git "$VIM_SRC"
+fi
 VIM_SHA="$(git -C "$VIM_SRC" rev-parse --short=12 HEAD)"
 echo "VIM_SHA=$VIM_SHA" >> "${GITHUB_ENV:-/dev/null}"
 
@@ -38,18 +42,24 @@ export LDFLAGS="-Wl,-z,max-page-size=16384"
 
 # Build only the terminal library Vim needs. No optional scripting runtimes.
 NCURSES_TARBALL="$WORK_DIR/ncurses-6.6.tar.gz"
-curl -fsSL "https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz" -o "$NCURSES_TARBALL"
-tar -xzf "$NCURSES_TARBALL" -C "$WORK_DIR"
-cd "$WORK_DIR/ncurses-6.6"
-./configure \
-  --host="$TRIPLE" \
-  --prefix="$NC_PREFIX" \
-  --enable-widec \
-  --disable-nls \
-  --disable-stripping \
-  --without-manpages
-make -j"$JOBS"
-make install
+if [ ! -f "$NC_PREFIX/lib/libncursesw.so" ] && [ ! -f "$NC_PREFIX/lib/libncursesw.so.6" ]; then
+  if [ ! -f "$NCURSES_TARBALL" ]; then
+    curl -fsSL "https://ftp.gnu.org/gnu/ncurses/ncurses-6.6.tar.gz" -o "$NCURSES_TARBALL"
+  fi
+  if [ ! -d "$WORK_DIR/ncurses-6.6" ]; then
+    tar -xzf "$NCURSES_TARBALL" -C "$WORK_DIR"
+  fi
+  cd "$WORK_DIR/ncurses-6.6"
+  ./configure \
+    --host="$TRIPLE" \
+    --prefix="$NC_PREFIX" \
+    --enable-widec \
+    --disable-nls \
+    --disable-stripping \
+    --without-manpages
+  make -j"$JOBS"
+  make install
+fi
 
 # Build Vim as an Android PIE executable stored under the JNI .so name used
 # by DroidVim's installer. Page-size alignment is explicit for 16 KiB devices.
