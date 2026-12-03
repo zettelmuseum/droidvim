@@ -139,6 +139,10 @@ old = '''                    id = activity.getResources().getIdentifier("version
                 } finally {'''
 new = '''                    String[] requiredFiles = {
                         "bin/vim.default",
+                        "bin/vim",
+                        "bin/vim.app",
+                        "bin/vim.app.default",
+                        "bin/suvim",
                         "bin/vim.sh",
                         "vimrc",
                         "sysinit.vim",
@@ -167,7 +171,7 @@ new = '''                    String[] requiredFiles = {
                             throw new IllegalStateException("Vim runtime directory missing: " + new File(path, relativePath).getAbsolutePath());
                         }
                     }
-                    String[] requiredExecutables = {"bin/vim.default", "bin/vim.sh", "usr/bin/busybox", "usr/bin/bash", "usr/bin/zip", "usr/bin/unzip"};
+                    String[] requiredExecutables = {"bin/vim.default", "bin/vim", "bin/vim.app", "bin/vim.app.default", "bin/suvim", "bin/vim.sh", "usr/bin/busybox", "usr/bin/bash", "usr/bin/zip", "usr/bin/unzip"};
                     for (String relativePath : requiredExecutables) {
                         File required = new File(path, relativePath);
                         if (!required.canExecute()) {
