@@ -148,6 +148,7 @@ new = '''                    String[] requiredFiles = {
                         "runtime/syntax/synload.vim",
                         "runtime/pack/shiftrot/opt/termvim/plugin/ATE-termvim-vimrc.vim",
                         "usr/bin/busybox",
+                        "usr/bin/bash",
                         "usr/bin/zip",
                         "usr/bin/unzip",
                         "usr/share/terminfo/x/xterm-256color"
@@ -158,7 +159,7 @@ new = '''                    String[] requiredFiles = {
                             throw new IllegalStateException("Vim installation incomplete; missing " + required.getAbsolutePath());
                         }
                     }
-                    String[] requiredExecutables = {"bin/vim.default", "bin/vim.sh", "usr/bin/busybox"};
+                    String[] requiredExecutables = {"bin/vim.default", "bin/vim.sh", "usr/bin/busybox", "usr/bin/bash", "usr/bin/zip", "usr/bin/unzip"};
                     for (String relativePath : requiredExecutables) {
                         File required = new File(path, relativePath);
                         if (!required.canExecute()) {
