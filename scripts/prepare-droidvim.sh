@@ -12,6 +12,8 @@ gradle = root / "build.gradle"
 s = gradle.read_text()
 
 replacements = [
+    ("'versionName' : '1.0.0'", "'versionName' : '1.0.1'"),
+    ("'versionCode' : 1", "'versionCode' : 2"),
     ("'compileSdk'  : 34", "'compileSdk'  : 36"),
     ("'targetSdk'   : 28", "'targetSdk'   : 36"),
     ("// 'NDK'         : '21.4.7075529',", "'NDK'         : '30.0.16248370',"),
@@ -94,6 +96,46 @@ android.nonTransitiveRClass=false
 android.nonFinalResIds=false
 kotlin.code.style=official
 """)
+
+# Make the Vim runtime installer reliable. The upstream fast path invokes
+# BusyBox tar without checking its exit status; on some BusyBox builds the
+# -J xz option is unavailable. Use the already bundled Commons Compress XZ
+# implementation for .tar.xz resources, then verify the extracted runtime.
+installer = root / "term" / "src" / "main" / "java" / "jackpal" / "androidterm" / "TermVimInstaller.java"
+s = installer.read_text()
+old = '''            if (busybox(null)) {
+                busybox("tar " + opt + " " + new File(in).getAbsolutePath() + " -C " + outDir);'''
+new = '''            if (busybox(null) && !in.matches(".*\\\\.tar\\\\.xz$")) {
+                busybox("tar " + opt + " " + new File(in).getAbsolutePath() + " -C " + outDir);'''
+if old not in s:
+    raise SystemExit("Could not locate BusyBox extraction branch in TermVimInstaller")
+s = s.replace(old, new, 1)
+
+old = '''                    id = activity.getResources().getIdentifier("runtimetutor", "raw", activity.getPackageName());
+                    installTar(runtimeDir, getInputStream(activity, id));
+
+                    id = activity.getResources().getIdentifier("runtime_extra", "raw", activity.getPackageName());'''
+new = '''                    id = activity.getResources().getIdentifier("runtimetutor", "raw", activity.getPackageName());
+                    installTar(runtimeDir, getInputStream(activity, id));
+
+                    String[] requiredRuntimeFiles = {
+                        "runtime/filetype.vim",
+                        "runtime/doc/help.txt",
+                        "runtime/doc/tags",
+                        "runtime/syntax/synload.vim"
+                    };
+                    for (String relativePath : requiredRuntimeFiles) {
+                        if (!new File(path, relativePath).isFile()) {
+                            throw new IOException("Vim runtime extraction failed; missing " + relativePath);
+                        }
+                    }
+                    Log.i(TermDebug.LOG_TAG, "Verified Vim runtime files in " + path + "/runtime");
+
+                    id = activity.getResources().getIdentifier("runtime_extra", "raw", activity.getPackageName());'''
+if old not in s:
+    raise SystemExit("Could not locate runtime extraction sequence in TermVimInstaller")
+s = s.replace(old, new, 1)
+installer.write_text(s)
 
 # Python/Lua/Perl/Ruby/Tcl support is deliberately not included in this build.
 python_stub = root / "term" / "src" / "vim" / "jniLibs" / "arm64-v8a" / "libsw.vim.python.so"
