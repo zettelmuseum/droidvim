@@ -51,9 +51,7 @@ application_mk = root / "term" / "src" / "main" / "jni" / "Application.mk"
 s = application_mk.read_text()
 s = re.sub(r"^APP_PLATFORM\s*=.*$", "APP_PLATFORM := android-21", s, flags=re.M)
 s = re.sub(r"^APP_ABI\s*=.*$", "APP_ABI := arm64-v8a", s, flags=re.M)
-if "APP_LDFLAGS" in s:
-    s = re.sub(r"^APP_LDFLAGS\s*=.*$", "APP_LDFLAGS += -Wl,-z,max-page-size=16384", s, flags=re.M)
-else:
+if "-Wl,-z,max-page-size=16384" not in s:
     s += "\nAPP_LDFLAGS += -Wl,-z,max-page-size=16384\n"
 application_mk.write_text(s)
 
