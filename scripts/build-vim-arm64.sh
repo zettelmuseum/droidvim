@@ -146,7 +146,7 @@ printf 'Vim source %s\\n' "$VIM_SHA" > "$RAW/version"
 
 # These resources are loaded by name through Resources.getIdentifier().
 # Keep them explicitly so R8 resource shrinking cannot remove the runtime.
-cat > "$RAW/keep_droidvim_runtime.xml" <<'EOF'
+cat > "$RAW/keep.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools"
     tools:keep="@raw/runtime,@raw/runtimedoc,@raw/runtimelang,@raw/runtimespell,@raw/runtimesyntax,@raw/runtimetutor,@raw/version" />
